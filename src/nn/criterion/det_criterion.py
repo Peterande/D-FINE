@@ -10,6 +10,7 @@ import torchvision
 
 from ...core import register
 from ...misc import box_ops, dist_utils
+from .utils import matched_target_boxes, prepare_loss_outputs
 
 
 @register()
@@ -56,8 +57,8 @@ class DetCriterion(torch.nn.Module):
         Return:
             losses, Dict[str, Tensor]
         """
+        outputs = prepare_loss_outputs(outputs)
         matched = self.matcher(outputs, targets)
-        values = matched["values"]
         indices = matched["indices"]
         num_boxes = self._get_positive_nums(indices)
 
@@ -92,7 +93,7 @@ class DetCriterion(torch.nn.Module):
 
     def loss_labels_focal(self, outputs, targets, indices, num_boxes):
         assert "pred_logits" in outputs
-        src_logits = outputs["pred_logits"]
+        src_logits = outputs["pred_logits"].float()
 
         idx = self._get_src_permutation_idx(indices)
         target_classes_o = torch.cat([t["labels"][j] for t, (_, j) in zip(targets, indices)])
@@ -114,8 +115,8 @@ class DetCriterion(torch.nn.Module):
         assert "pred_boxes" in outputs
         idx = self._get_src_permutation_idx(indices)
 
-        src_boxes = outputs["pred_boxes"][idx]
-        target_boxes = torch.cat([t["boxes"][j] for t, (_, j) in zip(targets, indices)], dim=0)
+        src_boxes = outputs["pred_boxes"][idx].float()
+        target_boxes = matched_target_boxes(targets, indices)
 
         src_boxes = torchvision.ops.box_convert(src_boxes, in_fmt=self.box_fmt, out_fmt="xyxy")
         target_boxes = torchvision.ops.box_convert(
@@ -123,7 +124,7 @@ class DetCriterion(torch.nn.Module):
         )
         iou, _ = box_ops.elementwise_box_iou(src_boxes.detach(), target_boxes)
 
-        src_logits: torch.Tensor = outputs["pred_logits"]
+        src_logits: torch.Tensor = outputs["pred_logits"].float()
         target_classes_o = torch.cat([t["labels"][j] for t, (_, j) in zip(targets, indices)])
         target_classes = torch.full(
             src_logits.shape[:2], self.num_classes, dtype=torch.int64, device=src_logits.device
@@ -147,8 +148,8 @@ class DetCriterion(torch.nn.Module):
     def loss_boxes(self, outputs, targets, indices, num_boxes):
         assert "pred_boxes" in outputs
         idx = self._get_src_permutation_idx(indices)
-        src_boxes = outputs["pred_boxes"][idx]
-        target_boxes = torch.cat([t["boxes"][i] for t, (_, i) in zip(targets, indices)], dim=0)
+        src_boxes = outputs["pred_boxes"][idx].float()
+        target_boxes = matched_target_boxes(targets, indices)
 
         losses = {}
         loss_bbox = F.l1_loss(src_boxes, target_boxes, reduction="none")
@@ -165,8 +166,8 @@ class DetCriterion(torch.nn.Module):
     def loss_boxes_giou(self, outputs, targets, indices, num_boxes):
         assert "pred_boxes" in outputs
         idx = self._get_src_permutation_idx(indices)
-        src_boxes = outputs["pred_boxes"][idx]
-        target_boxes = torch.cat([t["boxes"][i] for t, (_, i) in zip(targets, indices)], dim=0)
+        src_boxes = outputs["pred_boxes"][idx].float()
+        target_boxes = matched_target_boxes(targets, indices)
 
         losses = {}
         src_boxes = torchvision.ops.box_convert(src_boxes, in_fmt=self.box_fmt, out_fmt="xyxy")

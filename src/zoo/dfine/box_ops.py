@@ -38,7 +38,8 @@ def box_iou(boxes1: Tensor, boxes2: Tensor):
 
     union = area1[:, None] + area2 - inter
 
-    iou = inter / union
+    # Avoid 0/0 in autograd without changing any positive area or the returned union.
+    iou = inter / union.masked_fill(union == 0, 1)
     return iou, union
 
 
@@ -51,8 +52,7 @@ def generalized_box_iou(boxes1, boxes2):
     Returns a [N, M] pairwise matrix, where N = len(boxes1)
     and M = len(boxes2)
     """
-    # degenerate boxes gives inf / nan results
-    # so do an early check
+    # Zero-size boxes are valid here, but inverted coordinates are not.
     assert (boxes1[:, 2:] >= boxes1[:, :2]).all()
     assert (boxes2[:, 2:] >= boxes2[:, :2]).all()
     iou, union = box_iou(boxes1, boxes2)
@@ -63,7 +63,7 @@ def generalized_box_iou(boxes1, boxes2):
     wh = (rb - lt).clamp(min=0)  # [N,M,2]
     area = wh[:, :, 0] * wh[:, :, 1]
 
-    return iou - (area - union) / area
+    return iou - (area - union) / area.masked_fill(area == 0, 1)
 
 
 def masks_to_boxes(masks):
