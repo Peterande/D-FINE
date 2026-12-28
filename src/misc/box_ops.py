@@ -33,7 +33,8 @@ def elementwise_box_iou(boxes1: Tensor, boxes2: Tensor) -> Tensor:
     wh = (rb - lt).clamp(min=0)  # [N, 2]
     inter = wh[:, 0] * wh[:, 1]  # [N, ]
     union = area1 + area2 - inter
-    iou = inter / union
+    # Avoid 0/0 in autograd without changing any positive area or the returned union.
+    iou = inter / union.masked_fill(union == 0, 1)
     return iou, union
 
 
@@ -52,7 +53,7 @@ def elementwise_generalized_box_iou(boxes1: Tensor, boxes2: Tensor) -> Tensor:
     rb = torch.max(boxes1[:, 2:], boxes2[:, 2:])  # [N, 2]
     wh = (rb - lt).clamp(min=0)  # [N, 2]
     area = wh[:, 0] * wh[:, 1]
-    return iou - (area - union) / area
+    return iou - (area - union) / area.masked_fill(area == 0, 1)
 
 
 def check_point_inside_box(points: Tensor, boxes: Tensor, eps=1e-9) -> Tensor:
