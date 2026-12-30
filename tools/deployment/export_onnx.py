@@ -6,6 +6,7 @@ Modified from RT-DETR (https://github.com/lyuwenyu/RT-DETR)
 Copyright (c) 2023 lyuwenyu. All Rights Reserved.
 """
 
+import inspect
 import os
 import sys
 
@@ -68,16 +69,22 @@ def main(
 
     output_file = args.resume.replace(".pth", ".onnx") if args.resume else "model.onnx"
 
-    torch.onnx.export(
-        model,
-        (data, size),
-        output_file,
+    export_kwargs = dict(
         input_names=["images", "orig_target_sizes"],
         output_names=["labels", "boxes", "scores"],
         dynamic_axes=dynamic_axes,
         opset_version=16,
         verbose=False,
         do_constant_folding=True,
+    )
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        export_kwargs["dynamo"] = False
+
+    torch.onnx.export(
+        model,
+        (data, size),
+        output_file,
+        **export_kwargs,
     )
 
     if args.check:
@@ -122,7 +129,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--simplify",
         action="store_true",
-        default=True,
+        default=False,
     )
     args = parser.parse_args()
     main(args)
