@@ -1,9 +1,19 @@
-torch>=2.0.1
-torchvision>=0.15.2
-faster-coco-eval>=1.6.6
-PyYAML
-tensorboard
-scipy
-calflops
-transformers
-loguru
+# Target Python: 3.11.5
+# Note: In prebuilt CUDA PyTorch environments/Docker images, keep the image's torch/torchvision
+# or filter these two lines out to avoid overwriting CUDA builds with CPU wheels from PyPI.
+torch>=2.0.1,<3.0
+torchvision>=0.15.2,<1.0
+faster-coco-eval>=1.6.6,<2.0
+PyYAML>=6.0.1,<7.0
+tensorboard>=2.14.0,<3.0
+scipy>=1.10.0,<2.0
+matplotlib>=3.7.0,<4.0
+calflops>=0.3.2,<1.0
+# Required by calflops (not directly imported by D-FINE)
+transformers>=4.36.0,<5.0
+loguru>=0.7.0,<1.0
+# ONNX export & inference verification (tools/deployment/export_onnx.py, tools/inference/onnx_inf.py)
+onnx>=1.15.0,<2.0
+onnxruntime>=1.16.0,<2.0
+# Optional: uncomment if running tools/deployment/export_onnx.py with --simplify
+# onnxsim>=0.4.36,<1.0
