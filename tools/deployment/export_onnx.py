@@ -27,7 +27,7 @@ def main(
         cfg.yaml_cfg["HGNetv2"]["pretrained"] = False
 
     if args.resume:
-        checkpoint = torch.load(args.resume, map_location="cpu")
+        checkpoint = torch.load(args.resume, map_location="cpu", weights_only=False)
         if "ema" in checkpoint:
             state = checkpoint["ema"]["module"]
         else:
